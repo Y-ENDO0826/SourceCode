@@ -1,5 +1,6 @@
 // SC2004C (20x4 キャラクタ液晶) を Raspberry Pi Pico で動かす C プログラム (Pico SDK)
 // 4ビットモード / R/W は GND 直結(書き込み専用)
+// Pico 本体の LED (GP25) を 0.5 秒ごとに点滅
 //
 // 配線:
 //   RS  -> GP16 (物理21)   E   -> GP17 (物理22)
@@ -12,6 +13,7 @@
 
 #define PIN_RS 16
 #define PIN_E  17
+#define PIN_LED PICO_DEFAULT_LED_PIN  // Pico 本体の LED (GP25)
 static const uint PIN_DATA[4] = {18, 19, 20, 21};  // DB4, DB5, DB6, DB7
 
 // 各行の先頭 DDRAM アドレス (20x4 液晶)
@@ -117,6 +119,10 @@ int main(void) {
     stdio_init_all();
     lcd_init();
 
+    // LED の初期化
+    gpio_init(PIN_LED);
+    gpio_set_dir(PIN_LED, GPIO_OUT);
+
     // 自作文字: ハートを 0 番に登録
     static const uint8_t heart[8] = {
         0b00000,
@@ -140,11 +146,21 @@ int main(void) {
 
     char buf[21];
     uint32_t count = 0;
+    bool led_on = false;
+    uint32_t tick = 0;
     while (true) {
-        snprintf(buf, sizeof(buf), "Count: %-13lu", (unsigned long)count);
-        lcd_move_to(0, 3);
-        lcd_print(buf);
-        count++;
-        sleep_ms(1000);
+        // LED を 0.5 秒ごとに反転
+        led_on = !led_on;
+        gpio_put(PIN_LED, led_on);
+
+        // カウント表示は 1 秒ごと (2 tick に 1 回)
+        if (tick % 2 == 0) {
+            snprintf(buf, sizeof(buf), "Count: %-13lu", (unsigned long)count);
+            lcd_move_to(0, 3);
+            lcd_print(buf);
+            count++;
+        }
+        tick++;
+        sleep_ms(500);
     }
 }
